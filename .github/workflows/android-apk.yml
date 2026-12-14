@@ -1,1 +1,69 @@
 
+name: Build Dragon Ball Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [principal]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Extrair projeto
+        run: |
+          unzip DragonBall_UltimateBattle_Android_CloudBuild.zip -d source
+          echo "PROJECT_DIR=source/DragonBall_UltimateBattle_Android" >> $GITHUB_ENV
+          test -f source/DragonBall_UltimateBattle_Android/project.godot
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Preparar ferramentas Android
+        run: |
+          sdkmanager "platform-tools" "build-tools;36.1.0" "platforms;android-36" "cmdline-tools;latest" "ndk;29.0.14206865" "cmake;3.22.1"
+
+      - name: Instalar Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Criar chave de teste
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Preparar projeto
+        run: godot --headless --editor --path "$PROJECT_DIR" --quit
+
+      - name: Gerar APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p "$PROJECT_DIR/build"
+          godot --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/DragonBall_UltimateBattle.apk"
+          test -s "$PROJECT_DIR/build/DragonBall_UltimateBattle.apk"
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DragonBall-UltimateBattle-APK
+          path: source/DragonBall_UltimateBattle_Android/build/DragonBall_UltimateBattle.apk
+          retention-days: 14
+          
