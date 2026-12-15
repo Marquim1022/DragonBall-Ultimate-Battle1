@@ -5,25 +5,32 @@ name: Gerar APK Android
   workflow_dispatch:
   push:
     branches:
-      - principal
       - main
+      - principal
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar arquivos do repositorio
+      - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Preparar Java
-        uses: actions/setup-java@v4
+      - name: Preparar Java 17
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Preparar Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+
+      - name: Instalar pacotes Android
+        run: |
+          sdkmanager "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;23.2.8568313" \
+            "cmake;3.10.2.4988404"
 
       - name: Instalar Godot 4.3
         uses: chickensoft-games/setup-godot@v2
@@ -38,12 +45,12 @@ jobs:
           unzip -q DragonBall_UltimateBattle_Android_CloudBuild.zip -d source
           PROJECT_FILE=$(find source -name project.godot -print -quit)
           if [ -z "$PROJECT_FILE" ]; then
-            echo "ERRO: project.godot nao encontrado no ZIP"
+            echo "Projeto Godot nao encontrado!"
             exit 1
           fi
-          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> $GITHUB_ENV
+          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
 
-      - name: Preparar assinatura de teste
+      - name: Preparar assinatura
         run: |
           mkdir -p "$HOME/.android"
           keytool -genkeypair -v \
@@ -53,9 +60,9 @@ jobs:
             -keypass android \
             -dname "CN=Android Debug,O=Android,C=US" \
             -keyalg RSA -keysize 2048 -validity 10000
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> $GITHUB_ENV
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> $GITHUB_ENV
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> $GITHUB_ENV
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
 
       - name: Gerar APK
         run: |
@@ -70,3 +77,4 @@ jobs:
           name: DragonBall-UltimateBattle-APK
           path: build/DragonBall_UltimateBattle.apk
           if-no-files-found: error
+          
